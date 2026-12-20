@@ -362,6 +362,7 @@ def convert_bfss_output_to_kissat(fng: FileNameGen, clo: CommandLineOptions, c_f
         os.path.join(clo.factor_graph_bin, "jan_24", "remove_unaries"),
         "--inputFile", fng.bfss_output,
         "--outputFile", fng.kissat_input,
+        "--existentialsFrom", fng.bfss_input,
         "--verbosity", clo.verbosity]
     logging.debug(f"Running command: {sp.join(cmd)}")
     subprocess.run(cmd)

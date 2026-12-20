@@ -31,7 +31,9 @@ extern "C" {
     #include <kissat/src/eliminate.h>
     #include <kissat/src/dump.h>
 }
+#include <cstdlib>
 #include <memory>
+#include <stdexcept>
 #include <set>
 #include <string>
 #include <unordered_set>
@@ -200,18 +202,44 @@ void KissatWrapper::parseClause(const std::string&, const std::vector<int> & lit
 
 void KissatWrapper::dumpToFile(const std::string& fileName)
 {
-    unsigned int result_size;
-    std::unique_ptr<int[]> cnf_array(kissat_dump_cnf(solver, &result_size));
+    unsigned int result_size = 0;
+    // kissat_dump_cnf returns malloc-ed memory, so release it with free()
+    std::unique_ptr<int, void(*)(void*)> cnf_array(kissat_dump_cnf(solver, &result_size), std::free);
+    if (!cnf_array)
+        throw std::runtime_error("kissat_dump_cnf failed to allocate memory");
 
-    std::unordered_set<int> remainingVars;
-    int newNumClauses = 0;
+    // split the dump into clauses
+    // unit clauses on quantified variables are dropped: kissat has already
+    // substituted their value everywhere, so ∃x (x ∧ ψ) = ψ, and keeping the
+    // unit would wrongly make x look like a remaining quantified variable.
+    std::unordered_set<int> quantifiedVarSet(quantifiedVars.cbegin(), quantifiedVars.cend());
+    std::vector<std::vector<int> > clauses;
+    std::vector<int> current;
     for (unsigned int i = 0; i < result_size; ++i)
     {
-        if (cnf_array[i] != 0)
-            remainingVars.insert(std::abs(cnf_array[i]));
+        int lit = cnf_array.get()[i];
+        if (lit != 0)
+        {
+            current.push_back(lit);
+            continue;
+        }
+        if (current.size() == 1 && quantifiedVarSet.count(std::abs(current[0])) > 0)
+        {
+            blif_solve_log(DEBUG, "kissat_preprocess dropping unit clause on quantified var " << current[0]);
+        }
         else
-            ++newNumClauses;
+        {
+            clauses.push_back(current);
+        }
+        current.clear();
     }
+
+    std::unordered_set<int> remainingVars;
+    for (auto const& clause: clauses)
+        for (auto lit: clause)
+            remainingVars.insert(std::abs(lit));
+    int newNumClauses = static_cast<int>(clauses.size());
+
     std::set<int> newExistentiallyQuantifiedVars;
     for (auto qv: quantifiedVars)
         if (remainingVars.count(qv) > 0)
@@ -240,9 +268,11 @@ void KissatWrapper::dumpToFile(const std::string& fileName)
         fout << "0\n";
     }
 
-    for (auto i = 0; i < result_size; ++i)
+    for (auto const& clause: clauses)
     {
-        fout << cnf_array[i] << (cnf_array[i] == 0 ? '\n' : ' ');
+        for (auto lit: clause)
+            fout << lit << ' ';
+        fout << "0\n";
     }
     fout << std::endl;
     

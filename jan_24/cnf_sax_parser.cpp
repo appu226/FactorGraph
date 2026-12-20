@@ -25,6 +25,7 @@ SOFTWARE.
 #include "cnf_sax_parser.h"
 
 #include <regex>
+#include <sstream>
 #include <stdexcept>
 
 
