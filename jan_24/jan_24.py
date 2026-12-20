@@ -227,6 +227,7 @@ class CommandLineOptions:
     run_factor_graph: str
     minimalize_assignments: str
     run_approx_var_elim: str
+    must_shrink_alg: str
 
     @staticmethod
     def parse() -> CommandLineOptions:
@@ -271,6 +272,9 @@ class CommandLineOptions:
                         help="Whether to run bfss or not")
         ap.add_argument("--run_approx_var_elim", type=str2bool, required=False, default=True,
                         help="When the factor graph is not run: over-approximate with ApproxVarElim (true), or start MUS from TRUE (false)")
+        ap.add_argument("--must_shrink_alg", type=str, required=False, default="custom",
+                        choices=["custom", "default"],
+                        help="MUST shrink algorithm: custom (unsat cores) or default (mcsmus, faster but crashes on long runs)")
         args = ap.parse_args()
 
         logging.basicConfig(
@@ -295,7 +299,8 @@ class CommandLineOptions:
                                   run_mus_tool = "1" if bool(args.run_mus_tool) else "0",
                                   run_factor_graph = "1" if bool(args.run_factor_graph) else "0",
                                   minimalize_assignments = "1" if bool(args.minimalize_assignments) else "0",
-                                  run_approx_var_elim = "1" if bool(args.run_approx_var_elim) else "0")
+                                  run_approx_var_elim = "1" if bool(args.run_approx_var_elim) else "0",
+                                  must_shrink_alg = args.must_shrink_alg)
 
 
 
@@ -456,7 +461,8 @@ def run_factor_graph(fng: FileNameGen, clo: CommandLineOptions) -> int:
            "--runMusTool", clo.run_mus_tool,
            "--runFg", clo.run_factor_graph,
            "--minimalizeAssignments", clo.minimalize_assignments,
-           "--runApproxVarElim", clo.run_approx_var_elim]
+           "--runApproxVarElim", clo.run_approx_var_elim,
+           "--mustShrinkAlg", clo.must_shrink_alg]
     logging.debug(f"Running command: {sp.join(cmd)}")
     factor_graph_process = subprocess.Popen(cmd)
     try:

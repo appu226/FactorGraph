@@ -485,12 +485,22 @@ namespace oct_22 {
         false,
         std::optional<bool>(true)
       );
+
+    // mcsmus ("default") is faster per round but crashes (stale clause references,
+    // or returning a satisfiable "MUS") on long runs, so "custom" is the default
+    auto mustShrinkAlg =
+      std::make_shared<CommandLineOption<std::string> >(
+        "--mustShrinkAlg",
+        "MUST shrink algorithm: custom (unsat cores, default) or default (mcsmus)",
+        false,
+        std::string("custom")
+      );
     
     // parse the command line
     blif_solve::parse(
         {  largestSupportSet, largestBddSize, inputFile, verbosity, 
            computeExactUsingBdd, outputFile, runMusTool, runFg,
-           minimalizeAssignments, runApproxVarElim },
+           minimalizeAssignments, runApproxVarElim, mustShrinkAlg },
         argc,
         argv);
   
@@ -508,7 +518,8 @@ namespace oct_22 {
       *(runMusTool->value),
       *(runFg->value),
       *(minimalizeAssignments->value),
-      *(runApproxVarElim->value)
+      *(runApproxVarElim->value),
+      *(mustShrinkAlg->value)
     };
   }
   
@@ -536,8 +547,11 @@ namespace oct_22 {
     const dd::Qdimacs& qdimacs,
     const Oct22MucCallback::CnfPtr& factorGraphCnf,
     bool mustMinimalizeAssignments,
-    std::optional<std::string> const& musResultFile)
+    std::optional<std::string> const& musResultFile,
+    std::string const& mustShrinkAlg)
   {
+    if (mustShrinkAlg != "custom" && mustShrinkAlg != "default")
+      throw std::runtime_error("Unknown --mustShrinkAlg '" + mustShrinkAlg + "', expected custom or default");
     // check that we have exactly one quantifier which happens to be existential
     assert(qdimacs.quantifiers.size() == 1);
     assert(qdimacs.quantifiers.front().quantifierType == dd::Quantifier::Exists);
@@ -587,7 +601,7 @@ namespace oct_22 {
     result->depthMUS = 6;
     result->dim_reduction = 0.9;
     result->validate_mus_c = true;
-    result->satSolver->shrink_alg = "default";
+    result->satSolver->shrink_alg = mustShrinkAlg;
     result->get_implies = true;
     result->criticals_rotation = false;
     result->setMucCallback(mucCallback);

@@ -54,6 +54,7 @@ namespace oct_22 {
         bool runFg;
         bool mustMinimalizeAssignments;
         bool runApproxVarElim; // when runFg is false: approximate with ApproxVarElim (true) or start from TRUE (false)
+        std::string mustShrinkAlg; // MUST shrinker: "custom" (unsat cores) or "default" (mcsmus)
         std::optional<std::string> musResultFile() const;
     };
 
@@ -116,7 +117,8 @@ namespace oct_22 {
     std::shared_ptr<Master> createMustMaster(const dd::Qdimacs& qdimacs,
                                              const Oct22MucCallback::CnfPtr& factorGraphCnf,
                                              bool mustMinimalizeAssignments,
-                                             std::optional<std::string> const& musResultFile);
+                                             std::optional<std::string> const& musResultFile,
+                                             std::string const& mustShrinkAlg = "custom");
     std::vector<dd::BddWrapper> getFactorGraphResults(DdManager* ddm, const fgpp::FactorGraph& fg, const dd::QdimacsToBdd& qdimacsToBdd);
     dd::BddWrapper getExactResult(DdManager* ddm, const dd::QdimacsToBdd& qdimacsToBdd);
     Oct22MucCallback::CnfPtr convertToCnf(DdManager* ddm, 
