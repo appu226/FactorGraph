@@ -65,6 +65,7 @@ class CommandLineOptions:
     run_mus_tool: bool
     run_factor_graph: bool
     minimalize_assignments: bool
+    run_approx_var_elim: bool
 
 
     def command(self: CommandLineOptions, test_case: str) -> list[str]:
@@ -85,7 +86,8 @@ class CommandLineOptions:
                 "--factor_graph_timeout_seconds", str(self.factor_graph_timeout_seconds),
                 "--run_mus_tool", "1" if self.run_mus_tool else "0",
                 "--run_factor_graph", "1" if self.run_factor_graph else "0",
-                "--minimalize_assignments", "1" if self.minimalize_assignments else "0"
+                "--minimalize_assignments", "1" if self.minimalize_assignments else "0",
+                "--run_approx_var_elim", "1" if self.run_approx_var_elim else "0"
             ]
             return result
 
@@ -148,6 +150,8 @@ def parse_args(argv: list[str]) -> CommandLineOptions:
                     help="Whether to run factor graph or not")
     ap.add_argument("--minimalize_assignments", type=bool, required=False, default=True,
                     help="Whether to minimalize assignments found by MUST")
+    ap.add_argument("--run_approx_var_elim", type=str2bool, required=False, default=True,
+                    help="When the factor graph is not run: use ApproxVarElim (true) or start MUS from TRUE (false)")
     args = ap.parse_args(argv[1:])
     os.makedirs(args.output_folder, exist_ok=True)
     logging.basicConfig(
@@ -171,7 +175,8 @@ def parse_args(argv: list[str]) -> CommandLineOptions:
         factor_graph_timeout_seconds=int(args.factor_graph_timeout_seconds),
         run_mus_tool = args.run_mus_tool,
         run_factor_graph = args.run_factor_graph,
-        minimalize_assignments = args.minimalize_assignments)
+        minimalize_assignments = args.minimalize_assignments,
+        run_approx_var_elim = args.run_approx_var_elim)
 
 
 

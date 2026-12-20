@@ -91,6 +91,14 @@ int main(int argc, char const * const * const argv)
       return 0;
     }
   }
+  else if (!clo.runApproxVarElim)
+  {
+    // start MUS exploration from TRUE (the behaviour before ApproxVarElim existed)
+    blif_solve_log(INFO, "Skipping factor graph and approx var elim");
+    std::vector<dd::BddWrapper> trueClauses;
+    trueClauses.push_back(dd::BddWrapper(bdd_one(ddm.get()), ddm.get()));
+    factorGraphCnf = oct_22::convertToCnf(ddm.get(), qdimacs->numVariables, trueClauses);
+  }
   else
   {
     blif_solve_log(INFO, "Skipping factor graph, running approx var elim");

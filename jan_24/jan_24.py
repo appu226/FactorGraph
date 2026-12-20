@@ -226,6 +226,7 @@ class CommandLineOptions:
     run_mus_tool: str
     run_factor_graph: str
     minimalize_assignments: str
+    run_approx_var_elim: str
 
     @staticmethod
     def parse() -> CommandLineOptions:
@@ -268,6 +269,8 @@ class CommandLineOptions:
                         help="Whether to minimalize assignments found by MUST")
         ap.add_argument("--run_bfss", type=str2bool, required=False, default=True,
                         help="Whether to run bfss or not")
+        ap.add_argument("--run_approx_var_elim", type=str2bool, required=False, default=True,
+                        help="When the factor graph is not run: over-approximate with ApproxVarElim (true), or start MUS from TRUE (false)")
         args = ap.parse_args()
 
         logging.basicConfig(
@@ -291,7 +294,8 @@ class CommandLineOptions:
                                   factor_graph_timeout_seconds=str(args.factor_graph_timeout_seconds),
                                   run_mus_tool = "1" if bool(args.run_mus_tool) else "0",
                                   run_factor_graph = "1" if bool(args.run_factor_graph) else "0",
-                                  minimalize_assignments = "1" if bool(args.minimalize_assignments) else "0")
+                                  minimalize_assignments = "1" if bool(args.minimalize_assignments) else "0",
+                                  run_approx_var_elim = "1" if bool(args.run_approx_var_elim) else "0")
 
 
 
@@ -352,6 +356,7 @@ def run_bfss(fng: FileNameGen, clo: CommandLineOptions, deadline: datetime, c_fu
         return_code = -1
         logging.info(f"bfss timed out in {time_left} secs for {fng.bfss_input}")
         readCnf_process.kill()
+        readCnf_process.wait()
     return return_code
 
 
@@ -386,6 +391,7 @@ def run_kissat(fng: FileNameGen, clo: CommandLineOptions, deadline: datetime, c_
         return_code = -1
         logging.info(f"kissat timed out in {time_left} secs for {fng.kissat_input}")
         kissat_process.kill()
+        kissat_process.wait()
     return return_code
 
 
@@ -449,7 +455,8 @@ def run_factor_graph(fng: FileNameGen, clo: CommandLineOptions) -> int:
            "--largestBddSize", clo.largest_bdd_size,
            "--runMusTool", clo.run_mus_tool,
            "--runFg", clo.run_factor_graph,
-           "--minimalizeAssignments", clo.minimalize_assignments]
+           "--minimalizeAssignments", clo.minimalize_assignments,
+           "--runApproxVarElim", clo.run_approx_var_elim]
     logging.debug(f"Running command: {sp.join(cmd)}")
     factor_graph_process = subprocess.Popen(cmd)
     try:
@@ -458,6 +465,8 @@ def run_factor_graph(fng: FileNameGen, clo: CommandLineOptions) -> int:
         return_code = -1
         logging.info(f"factor graph timed out in {time_left} secs for {fng.factor_graph_input}")
         factor_graph_process.kill()
+        factor_graph_process.wait()
+    logging.info(f"factor graph exited with return code {return_code}")
     return return_code
 
 
@@ -488,7 +497,9 @@ def main() -> int:
         change = True
         round = 1
         preprocess_deadline = compute_deadline(clo.preprocess_timeout_seconds)
-        final_preprocess_output: str = ""
+        # if the very first kissat round fails or times out, fall back to the
+        # original formula (kissat_input is a copy of it at this point)
+        final_preprocess_output: str = fng.kissat_input
 
         while change and remaining_time(preprocess_deadline) > 0:
             change = False

@@ -531,11 +531,19 @@ namespace oct_22 {
         std::optional<bool>(true)
       );
     
+    auto runApproxVarElim =
+      std::make_shared<CommandLineOption<bool> >(
+        "--runApproxVarElim",
+        "When --runFg is 0: over-approximate with ApproxVarElim (1, default), or start from TRUE (0)",
+        false,
+        std::optional<bool>(true)
+      );
+    
     // parse the command line
     blif_solve::parse(
         {  largestSupportSet, largestBddSize, inputFile, verbosity, 
            computeExactUsingBdd, outputFile, runMusTool, runFg,
-           minimalizeAssignments },
+           minimalizeAssignments, runApproxVarElim },
         argc,
         argv);
   
@@ -552,7 +560,8 @@ namespace oct_22 {
       outputFile->value,
       *(runMusTool->value),
       *(runFg->value),
-      *(minimalizeAssignments->value)
+      *(minimalizeAssignments->value),
+      *(runApproxVarElim->value)
     };
   }
   

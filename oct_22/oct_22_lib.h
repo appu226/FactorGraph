@@ -53,6 +53,7 @@ namespace oct_22 {
         bool runMusTool;
         bool runFg;
         bool mustMinimalizeAssignments;
+        bool runApproxVarElim; // when runFg is false: approximate with ApproxVarElim (true) or start from TRUE (false)
         std::optional<std::string> musResultFile() const;
     };
 
