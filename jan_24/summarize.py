@@ -53,6 +53,7 @@ class TestCaseSummary:
     fgmusTime: str
     fgDelibSkip: bool
     musDelibSkip: bool
+    fgCrashed: bool = False
 
     #TODO
     def row(self) -> list[str]:
@@ -143,6 +144,7 @@ pattern_mus_clause = re.compile(f"\\[INFO\\] Adding clause ({pattern_num} )* to 
 pattern_mus_processed = re.compile(f"\\[INFO\\] MUC processing finished in ({pattern_num}) sec")
 pattern_mus_disabled_sets = re.compile(f"\\[INFO\\] Disabled ({pattern_num}) sets from must solver.")
 pattern_fg_timeout = re.compile(f"{pattern_info_time} factor graph timed out in ({pattern_num}) secs")
+pattern_fg_exit_code = re.compile(f"{pattern_info_time} factor graph exited with return code ({pattern_num})")
 pattern_fg_finished = re.compile(f"{pattern_info_time} Factor graph and must finished in ({pattern_num}) seconds")
 pattern_fg_delib_skip = re.compile("\\[INFO\\] Skipping factor graph")
 pattern_mus_delib_skip = re.compile("\\[INFO\\] Skipping mus tool")
@@ -288,8 +290,16 @@ def parse_test_case(path: str, file: str) -> TestCaseSummary:
                 result.fgmusTimedOut = True
                 result.fgmusTime = f2s(float(m.group(1)))
                 continue
+            m = pattern_fg_exit_code.match(line)
+            if m is not None:
+                return_code = int(m.group(1))
+                # -1 is the kill after a timeout; anything else non-zero is a crash (-9: out of memory)
+                if return_code != 0 and not result.fgmusTimedOut:
+                    result.status = f"FG/MUS crashed (return code {return_code})"
+                    result.fgCrashed = True
+                continue
             m = pattern_fg_finished.match(line)
-            if m is not None and not result.fgmusTimedOut:
+            if m is not None and not result.fgmusTimedOut and not result.fgCrashed:
                 result.status = "Preproc finished unsolved, FG " + ("skipped" if result.fgDelibSkip else "finished") + ", MUS " + ("skipped" if result.musDelibSkip else "finished")
                 result.fgmusTime = f2s(float(m.group(1)))
                 continue

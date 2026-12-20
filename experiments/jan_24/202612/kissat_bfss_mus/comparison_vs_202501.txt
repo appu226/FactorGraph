@@ -1,0 +1,73 @@
+Status                                              |   old |   new
+MUS timed out, 0 rounds                             |   678 |   675
+Preproc Solved, FG skipped.                         |   126 |   125
+MUS timed out, >0 rounds                            |    59 |    42
+Preproc finished unsolved, FG skipped, MUS finished |    35 |    31
+FG/MUS crashed (return code -9)                     |     0 |    33
+Mus running                                         |     8 |     0
+total                                               |   906 |   906
+
+Transitions (old -> new), changed only:
+    23  MUS timed out, >0 rounds  ->  FG/MUS crashed (return code -9)
+     8  Mus running  ->  MUS timed out, 0 rounds
+     6  MUS timed out, 0 rounds  ->  FG/MUS crashed (return code -9)
+     5  MUS timed out, 0 rounds  ->  MUS timed out, >0 rounds
+     4  Preproc finished unsolved, FG skipped, MUS finished  ->  FG/MUS crashed (return code -9)
+     2  MUS timed out, 0 rounds  ->  Preproc finished unsolved, FG skipped, MUS finished
+     2  Preproc Solved, FG skipped.  ->  MUS timed out, 0 rounds
+     1  Preproc finished unsolved, FG skipped, MUS finished  ->  MUS timed out, >0 rounds
+     1  Preproc finished unsolved, FG skipped, MUS finished  ->  Preproc Solved, FG skipped.
+
+Changed cases:
+  Arithmetic_min1024: MUS timed out, >0 rounds -> FG/MUS crashed (return code -9)
+  Arithmetic_min128: MUS timed out, >0 rounds -> FG/MUS crashed (return code -9)
+  Arithmetic_min256: MUS timed out, >0 rounds -> FG/MUS crashed (return code -9)
+  Arithmetic_min32: Preproc finished unsolved, FG skipped, MUS finished -> FG/MUS crashed (return code -9)
+  Arithmetic_min512: MUS timed out, >0 rounds -> FG/MUS crashed (return code -9)
+  Arithmetic_min64: MUS timed out, >0 rounds -> FG/MUS crashed (return code -9)
+  Disjunctive_Decomposition_neclaftp4001_all_bit_differing_from_cycle: Preproc finished unsolved, FG skipped, MUS finished -> FG/MUS crashed (return code -9)
+  Factorization_factorization16: Preproc finished unsolved, FG skipped, MUS finished -> MUS timed out, >0 rounds
+  QBFEval2017_6s289rb05233_c0to63.sat: MUS timed out, 0 rounds -> FG/MUS crashed (return code -9)
+  QBFEval2017_AR-fixpoint-10: Mus running -> MUS timed out, 0 rounds
+  QBFEval2017_AR-fixpoint-4: Mus running -> MUS timed out, 0 rounds
+  QBFEval2017_AR-fixpoint-6: Mus running -> MUS timed out, 0 rounds
+  QBFEval2017_AR-fixpoint-8: Mus running -> MUS timed out, 0 rounds
+  QBFEval2017_GuidanceService: MUS timed out, 0 rounds -> FG/MUS crashed (return code -9)
+  QBFEval2017_GuidanceService2: MUS timed out, 0 rounds -> FG/MUS crashed (return code -9)
+  QBFEval2017_query08_query42_1344n: MUS timed out, 0 rounds -> MUS timed out, >0 rounds
+  QBFEval2017_query49_ntrivil_1344n: MUS timed out, 0 rounds -> Preproc finished unsolved, FG skipped, MUS finished
+  QBFEval2017_rankfunc48_unsigned_64: Preproc Solved, FG skipped. -> MUS timed out, 0 rounds
+  QBFEval2017_small-dyn-partition-fixpoint-4: MUS timed out, >0 rounds -> FG/MUS crashed (return code -9)
+  QBFEval2017_sortnetsort7.AE.stepl.006: MUS timed out, >0 rounds -> FG/MUS crashed (return code -9)
+  QBFEval2017_sortnetsort7.AE.stepl.007: MUS timed out, >0 rounds -> FG/MUS crashed (return code -9)
+  QBFEval2017_sortnetsort7.AE.stepl.008: MUS timed out, >0 rounds -> FG/MUS crashed (return code -9)
+  QBFEval2017_sortnetsort7.AE.stepl.009: MUS timed out, >0 rounds -> FG/MUS crashed (return code -9)
+  QBFEval2018_6s289rb05233_c0to63.sat: MUS timed out, 0 rounds -> FG/MUS crashed (return code -9)
+  QBFEval2018_AR-fixpoint-10: Mus running -> MUS timed out, 0 rounds
+  QBFEval2018_AR-fixpoint-4: Mus running -> MUS timed out, 0 rounds
+  QBFEval2018_AR-fixpoint-6: Mus running -> MUS timed out, 0 rounds
+  QBFEval2018_AR-fixpoint-8: Mus running -> MUS timed out, 0 rounds
+  QBFEval2018_ActivityService: MUS timed out, 0 rounds -> MUS timed out, >0 rounds
+  QBFEval2018_GuidanceService: MUS timed out, 0 rounds -> FG/MUS crashed (return code -9)
+  QBFEval2018_GuidanceService2: MUS timed out, 0 rounds -> FG/MUS crashed (return code -9)
+  QBFEval2018_IterationService: MUS timed out, 0 rounds -> MUS timed out, >0 rounds
+  QBFEval2018_PhaseService: MUS timed out, 0 rounds -> MUS timed out, >0 rounds
+  QBFEval2018_Q_2-3_v-80-100_r-13.0: Preproc finished unsolved, FG skipped, MUS finished -> FG/MUS crashed (return code -9)
+  QBFEval2018_Q_2-3_v-80-100_r-13.1: Preproc finished unsolved, FG skipped, MUS finished -> FG/MUS crashed (return code -9)
+  QBFEval2018_Q_2-3_v-80-100_r-13.2: MUS timed out, >0 rounds -> FG/MUS crashed (return code -9)
+  QBFEval2018_Q_2-3_v-80-100_r-13.3: MUS timed out, >0 rounds -> FG/MUS crashed (return code -9)
+  QBFEval2018_Q_2-3_v-80-100_r-13.4: MUS timed out, >0 rounds -> FG/MUS crashed (return code -9)
+  QBFEval2018_Q_2-3_v-80-100_r-13.5: MUS timed out, >0 rounds -> FG/MUS crashed (return code -9)
+  QBFEval2018_Q_2-3_v-80-100_r-13.6: MUS timed out, >0 rounds -> FG/MUS crashed (return code -9)
+  QBFEval2018_Q_2-3_v-80-100_r-13.7: MUS timed out, >0 rounds -> FG/MUS crashed (return code -9)
+  QBFEval2018_Q_2-3_v-80-100_r-13.8: MUS timed out, >0 rounds -> FG/MUS crashed (return code -9)
+  QBFEval2018_Q_2-3_v-80-100_r-13.9: MUS timed out, >0 rounds -> FG/MUS crashed (return code -9)
+  QBFEval2018_neclaftp4001: MUS timed out, >0 rounds -> FG/MUS crashed (return code -9)
+  QBFEval2018_query08_query42_1344n: MUS timed out, 0 rounds -> MUS timed out, >0 rounds
+  QBFEval2018_query49_ntrivil_1344n: MUS timed out, 0 rounds -> Preproc finished unsolved, FG skipped, MUS finished
+  QBFEval2018_rankfunc48_unsigned_64: Preproc Solved, FG skipped. -> MUS timed out, 0 rounds
+  QBFEval2018_sortnetsort7.AE.stepl.006: MUS timed out, >0 rounds -> FG/MUS crashed (return code -9)
+  QBFEval2018_sortnetsort7.AE.stepl.007: MUS timed out, >0 rounds -> FG/MUS crashed (return code -9)
+  QBFEval2018_sortnetsort7.AE.stepl.008: MUS timed out, >0 rounds -> FG/MUS crashed (return code -9)
+  QBFEval2018_sortnetsort7.AE.stepl.009: MUS timed out, >0 rounds -> FG/MUS crashed (return code -9)
+  QBFEval2018_stmt9_445_446: Preproc finished unsolved, FG skipped, MUS finished -> Preproc Solved, FG skipped.
