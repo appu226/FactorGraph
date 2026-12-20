@@ -80,6 +80,10 @@ The full theory is in `oct_22/oct_22.pdf`. The short version follows.
 3. A dummy marker var `m_i` is added to each clause, along with the unit `¬m_i`. That keeps clauses of `ψ` distinct, so each clause of `ψ` maps back to exactly one original clause.
 4. An MUS is generatable iff no two of its original clauses have opposite `Y` literals (Thm 7.2). So every such inconsistent pair is marked "explored" in MUST up front, and MUST then only enumerates generatable MUSes.
 5. For each MUS found: take `a_Y = Γ(μ)`. If it is consistent with the current `φ'`, add the blocking clause `¬a_Y` to `φ'`. If not, mark the corresponding clause sets explored (the cross-product trick in Alg. 8.3/8.4), and `--minimalizeAssignments` shrinks `a_Y` first.
+   - Concretely, let the SAT conflict be the `Y` literals `y_1..y_k`, and let `S_i` be the clauses that enforce `y_i`. Every subset that contains a clause from each `S_i` is marked explored, i.e. `¬(∨S_1 ∧ … ∧ ∨S_k)`.
+   - Until December 2026 this was expanded into one blocking clause per element of `S_1 × … × S_k`. That is exponential in `k`: it ran out of 16 GiB on 33 of the 202612 cases, and `Arithmetic_min64` disabled 98 million sets in 202501. An attempt to prune the product also over-blocked, giving non-exact results on small random instances.
+   - Now each literal `y` gets one activator variable in the explorer's map solvers, with `x_c → a_y` for `c ∈ S_y` (`Explorer::new_activator`). Each conflict adds the single clause `¬a_{y_1} ∨ … ∨ ¬a_{y_k}` (`Explorer::mark_inconsistent_activators`).
+   - The tests are `oct_22::testExplorerActivators` (brute force over subsets) and `oct_22::testMustFromTrueIsExact` (3000 random instances checked against the BDD-exact result).
 
 Once MUST has explored everything, `φ'` is exact. If it times out, `φ'` is still a sound over-approximation. The pseudocode is in `oct_22/algo.txt`. The MUST integration (`createMustMaster`, `Oct22MucCallback`) uses the patched copy under `mustool/`.
 

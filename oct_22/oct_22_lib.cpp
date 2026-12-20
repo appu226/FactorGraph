@@ -28,72 +28,9 @@ SOFTWARE.
 #include <mustool/mcsmus/minisat/core/mcsmus_Solver.h>
 #include <unordered_set>
 #include <unordered_map>
-
-namespace {
-  void disableClauseHelper(
-    std::vector<int>& clauseIndicesToBeDisabled,
-    const std::set<int>& clauseIndicesToSkip,
-    std::vector<std::set<int> const *>::const_iterator clauseIndicesPerAssignmentBeginIt,
-    std::vector<std::set<int> const *>::const_iterator clauseIndicesPerAssignmentEndIt,
-    Explorer* explorer,
-    int& disableCount
-  ) {
-    if (clauseIndicesPerAssignmentBeginIt == clauseIndicesPerAssignmentEndIt)
-    {
-      explorer->mark_inconsistent_set(clauseIndicesToBeDisabled);
-      ++disableCount;
-      return;
-    }
-    const auto& clauseIndicesForNextLiteral = **clauseIndicesPerAssignmentBeginIt;
-    ++clauseIndicesPerAssignmentBeginIt;
-    std::set<int> newClauseIndicesToSkip = clauseIndicesToSkip;
-    newClauseIndicesToSkip.insert(clauseIndicesForNextLiteral.cbegin(), clauseIndicesForNextLiteral.cend());
-    bool areAllClausesSkipped = true;
-    for (auto ci: clauseIndicesForNextLiteral)
-    {
-      if (clauseIndicesToSkip.count(ci) == 0) // NOT to be skipped
-      {
-        areAllClausesSkipped = false;
-        clauseIndicesToBeDisabled.push_back(ci);
-        disableClauseHelper(
-          clauseIndicesToBeDisabled, 
-          newClauseIndicesToSkip, 
-          clauseIndicesPerAssignmentBeginIt, 
-          clauseIndicesPerAssignmentEndIt,
-          explorer,
-          disableCount);
-        clauseIndicesToBeDisabled.pop_back();
-      }
-    }
-    if (areAllClausesSkipped)
-    {
-      disableClauseHelper(
-        clauseIndicesToBeDisabled, 
-        clauseIndicesToSkip, 
-        clauseIndicesPerAssignmentBeginIt, 
-        clauseIndicesPerAssignmentEndIt, 
-        explorer,
-        disableCount);
-    }
-  }
-
-  void disableClause(
-    const std::vector<std::set<int> const *> & clauseIndicesPerAssignment,
-    Explorer* explorer,
-    int& disableCount
-  ) {
-    std::vector<int> clauseIndicesToBeDisabled;
-    std::set<int> clauseIndicesToSkip;
-    disableClauseHelper(
-      clauseIndicesToBeDisabled, 
-      clauseIndicesToSkip, 
-      clauseIndicesPerAssignment.cbegin(),
-      clauseIndicesPerAssignment.cend(),
-      explorer,
-      disableCount);
-  }
-}
-
+#include <random>
+#include <stdexcept>
+#include <string>
 
 namespace oct_22 {
 
@@ -215,32 +152,42 @@ namespace oct_22 {
     }
     else
     {
+      // The assignments in 'conflicts' already imply a clause of the solution.
+      // Block every subset of clauses that requires all of them:
+      //   not (AND over conflict literals l of (OR over clauses c requiring l of x_c))
+      // Expanding this into one clause per element of the cartesian product
+      // (the old disableClause) is exponential in the conflict size, so use
+      // one activator variable per literal and a single blocking clause.
       const auto & conflicts = m_factorGraphResultSolver.conflict;
-      int numDisabled = 0;
-      std::vector<std::set<int> const *> conflictClauses;
+      std::vector<int> activators;
+      activators.reserve(conflicts.size());
       for (int i = 0; i < conflicts.size(); ++i)
       {
         auto conflictLit = conflicts[i];
         int var = Minisat::var(conflictLit) * (Minisat::sign(conflictLit) ? -1 : 1);
-        auto acimit = m_assignmentToClauseIndicesMap.find(var);
-        assert(acimit != m_assignmentToClauseIndicesMap.cend());
-        conflictClauses.push_back(&acimit->second);
+        activators.push_back(getActivator(*master->explorer, var));
       }
-
-      disableClause(conflictClauses, master->explorer, numDisabled);
-      // auto disabler = [&master, &numDisabled](const std::vector<int> & clauseIndices) { 
-      //   master->explorer->mark_inconsistent_set(clauseIndices);
-      //   ++numDisabled;
-      // };
-      // std::vector<int> inconsistentIndices;
-      // forAllCartesian(conflictClauses.cbegin(), conflictClauses.cend(), inconsistentIndices, disabler);
-      blif_solve_log(INFO, "Disabled " << numDisabled << " sets from must solver.");
+      master->explorer->mark_inconsistent_activators(activators);
+      blif_solve_log(INFO, "Disabled 1 sets from must solver.");
     }
     blif_solve_log(INFO, "MUC processing finished in " << blif_solve::duration(processStart) << " sec");
     m_explorationStartTime = blif_solve::now();
   }
   
-  void 
+  int Oct22MucCallback::getActivator(Explorer& explorer, int assignment)
+  {
+    auto it = m_assignmentToActivatorMap.find(assignment);
+    if (it != m_assignmentToActivatorMap.end())
+      return it->second;
+    auto acimit = m_assignmentToClauseIndicesMap.find(assignment);
+    assert(acimit != m_assignmentToClauseIndicesMap.cend());
+    std::vector<int> clauseIndices(acimit->second.cbegin(), acimit->second.cend());
+    int activator = explorer.new_activator(clauseIndices);
+    m_assignmentToActivatorMap[assignment] = activator;
+    return activator;
+  }
+
+  void
     Oct22MucCallback::addClause(
       int markerVariable,
       const Clause& clause,
@@ -876,6 +823,118 @@ namespace oct_22 {
     assert(exactResult == fgMustResult);
     bdd_free(manager, fgMustResult);
     bdd_free(manager, exactResult);
+
+    testExplorerActivators();
+    testMustFromTrueIsExact(manager);
+  }
+
+  // Explorer::new_activator / mark_inconsistent_activators must block exactly
+  // the subsets x with (OR S_1) and ... and (OR S_k), for every conflict.
+  void testExplorerActivators()
+  {
+    std::mt19937 rng(7);
+    for (int iteration = 0; iteration < 300; ++iteration)
+    {
+      const int numClauses = 1 + rng() % 8;
+      const int numSets = 1 + rng() % 5;
+      Explorer explorer(numClauses);
+      std::vector<std::vector<int> > sets(numSets);
+      std::vector<int> activators;
+      for (auto& s: sets)
+      {
+        for (int c = 0; c < numClauses; ++c)
+          if (rng() % 3 == 0)
+            s.push_back(c);
+        activators.push_back(explorer.new_activator(s));
+      }
+      std::vector<std::vector<int> > conflicts;
+      const int numConflicts = 1 + rng() % 3;
+      for (int i = 0; i < numConflicts; ++i)
+      {
+        std::vector<int> conflict;
+        for (int si = 0; si < numSets; ++si)
+          if (rng() % 2 == 0)
+            conflict.push_back(si);
+        if (conflict.empty())
+          conflict.push_back(rng() % numSets);
+        std::vector<int> conflictActivators;
+        for (auto si: conflict)
+          conflictActivators.push_back(activators[si]);
+        explorer.mark_inconsistent_activators(conflictActivators);
+        conflicts.push_back(conflict);
+      }
+      for (unsigned subset = 0; subset < (1u << numClauses); ++subset)
+      {
+        std::vector<bool> valuation(numClauses);
+        for (int c = 0; c < numClauses; ++c)
+          valuation[c] = (subset >> c) & 1;
+        bool expected = true;
+        for (const auto& conflict: conflicts)
+        {
+          bool allActive = true;
+          for (auto si: conflict)
+          {
+            bool active = false;
+            for (auto c: sets[si])
+              active = active || valuation[c];
+            allActive = allActive && active;
+          }
+          if (allActive)
+            expected = false;
+        }
+        if (explorer.isUnexplored(valuation) != expected)
+          throw std::runtime_error("testExplorerActivators: wrong result at iteration " + std::to_string(iteration));
+      }
+    }
+  }
+
+  // MUS enumeration started from TRUE (no factor graph) must compute exactly
+  // 'exists X . phi' on small random instances.
+  void testMustFromTrueIsExact(DdManager* manager)
+  {
+    std::mt19937 rng(11);
+    for (int iteration = 0; iteration < 3000; ++iteration)
+    {
+      const int numFree = 1 + rng() % 6;
+      const int numQuantified = 1 + rng() % 3;
+      const int numVariables = numFree + numQuantified;
+      std::vector<int> quantified;
+      for (int v = numFree + 1; v <= numVariables; ++v)
+        quantified.push_back(v);
+      std::vector<std::vector<int> > clauses;
+      const int numClauses = 1 + rng() % 16;
+      for (int i = 0; i < numClauses; ++i)
+      {
+        std::set<int> usedVars;
+        std::vector<int> clause;
+        const int clauseSize = 1 + rng() % 4;
+        for (int j = 0; j < clauseSize; ++j)
+        {
+          int v = 1 + rng() % numVariables;
+          if (!usedVars.insert(v).second)
+            continue;
+          clause.push_back(rng() % 2 ? v : -v);
+        }
+        clauses.push_back(clause);
+      }
+      for (bool minimalize: {true, false})
+      {
+        dd::Qdimacs qdimacs{numVariables, {{dd::Quantifier::Exists, quantified}}, clauses};
+        auto bdds = dd::QdimacsToBdd::createFromQdimacs(manager, qdimacs);
+        std::vector<dd::BddWrapper> trueClauses;
+        trueClauses.push_back(dd::BddWrapper(bdd_one(manager), manager));
+        auto cnf = convertToCnf(manager, numVariables, trueClauses);
+        auto mustMaster = createMustMaster(qdimacs, cnf, minimalize, std::nullopt);
+        mustMaster->enumerate();
+        auto exactResult = computeExact(*bdds);
+        auto mustResult = cnfToBdd(*bdds, *cnf);
+        bool same = (exactResult == mustResult);
+        bdd_free(manager, mustResult);
+        bdd_free(manager, exactResult);
+        if (!same)
+          throw std::runtime_error("testMustFromTrueIsExact: wrong result at iteration " + std::to_string(iteration));
+      }
+    }
   }
 
 

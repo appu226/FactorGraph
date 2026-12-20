@@ -30,6 +30,15 @@ public:
     bool block_down(const std::vector<bool> & formula);
     bool mark_inconsistent_pair(int c1, int c2);
 	bool mark_inconsistent_set(const std::vector<int>& clauseIndices);
+	// Creates a fresh auxiliary variable y (after the 'vars' clause variables)
+	// with x_c -> y for every c in clauseIndices, i.e. y is true whenever some
+	// clause of clauseIndices is in the subset.  Returns y.
+	int new_activator(const std::vector<int>& clauseIndices);
+	// Blocks every subset that sets all the given activators, i.e. adds
+	// (-y_1 | ... | -y_k).  Together with new_activator this encodes
+	// "not (OR S_1 and ... and OR S_k)" with one clause, instead of one
+	// clause per element of S_1 x ... x S_k.
+	bool mark_inconsistent_activators(const std::vector<int>& activators);
 	std::vector<bool> get_unexplored(uint8_t polarity = 0, bool rnd_pol = false);
 	std::vector<bool> get_bot_unexplored(std::vector<bool>);
 	std::vector<bool> get_top_unexplored(std::vector<bool>);

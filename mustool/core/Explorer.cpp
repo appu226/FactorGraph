@@ -168,6 +168,37 @@ bool Explorer::mark_inconsistent_set(const std::vector<int>& clauseIndices)
     return solver->addClause(msClause) && topSolver->addClause(msClause);
 }
 
+int Explorer::new_activator(const std::vector<int>& clauseIndices)
+{
+    // keep the variable numbering of the three solvers aligned
+    Var y = solver->newVar(lbool(uint8_t(2)), true);
+    Var yTop = topSolver->newVar(lbool(uint8_t(1)), true);
+    Var yBot = botSolver->newVar(lbool(uint8_t(0)), true);
+    assert(y == yTop && y == yBot);
+    (void) yTop; (void) yBot;
+    for (auto ci: clauseIndices)
+    {
+        assert(ci >= 0 && ci < vars);
+        vec<Lit> msClause;
+        msClause.push(~mkLit(ci));
+        msClause.push(mkLit(y));
+        solver->addClause(msClause);
+        topSolver->addClause(msClause);
+    }
+    return y;
+}
+
+bool Explorer::mark_inconsistent_activators(const std::vector<int>& activators)
+{
+    vec<Lit> msClause;
+    for (auto y: activators)
+    {
+        assert(y >= vars);
+        msClause.push(~mkLit(y));
+    }
+    return solver->addClause(msClause) && topSolver->addClause(msClause);
+}
+
 vector<bool> Explorer::get_bot_unexplored(vector<bool> top){
         botSolver->rnd_pol = false;
         for(int i = 0; i < vars; i++)

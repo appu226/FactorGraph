@@ -102,6 +102,9 @@ namespace oct_22 {
       std::clock_t m_explorationStartTime;
       Minisat::Solver m_minimalizationSolver;
       std::optional<std::ofstream> m_musResultFile;
+      // explorer variable that is true whenever a clause requiring the assignment is enabled
+      std::map<int, int> m_assignmentToActivatorMap;
+      int getActivator(Explorer& explorer, int assignment);
     };
 
     // function declarations
@@ -154,6 +157,8 @@ namespace oct_22 {
     }
 
     void test(DdManager* manager);
+    void testExplorerActivators();
+    void testMustFromTrueIsExact(DdManager* manager);
 
 
 } // end namespace oct_22
