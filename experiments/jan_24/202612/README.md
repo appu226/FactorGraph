@@ -118,6 +118,119 @@ So the MUS stage has a memory problem inside a single round
 wrong inputs and slower build hid. It is worth looking into, but it is a
 separate issue from the preprocessing fixes.
 
+**Update:** the memory problem is now understood and fixed. See "MUS fixes"
+below.
+
+## MUS fixes: rerun of the 106 MUS cases (`de591a6`, `f70942c`)
+
+### The out-of-memory bug
+
+A gdb backtrace of `Arithmetic_min32` showed `oct_22` deep inside
+`disableClauseHelper`. When an assignment found by MUS is inconsistent with
+the formula, `processMuc` blocks every explorer subset containing the
+conflicting assignment literals. It did this by expanding the cartesian
+product of "a clause requiring literal 1" × "a clause requiring literal 2" ×
+…, which grows exponentially. To keep the size down, it also skipped part of
+the product, and that over-blocked: the explorer missed subsets it should
+have explored, so the result could be incomplete.
+
+Commit `de591a6` replaces this with one activator variable per assignment
+literal (true whenever a clause requiring that literal is enabled). Each
+conflict now adds a single clause over activators. Two regression tests were
+added to `test1`, including a brute-force exactness check of MUS-from-TRUE.
+The old code fails that check at iteration 337.
+
+### Second bug: the mcsmus shrinker crashes on long runs
+
+With `de591a6`, MUS now runs thousands of rounds on these cases. This exposed
+a deterministic crash in MUST's default shrinker (mcsmus):
+
+- a SIGSEGV in `Wcnf::getGroupVariables` (from `modelRotate`), on 7 cases;
+  `Arithmetic_min32` dies at exactly round 7,596, both locally and in the
+  cloud;
+- "the mus is SAT" from `validate_mus` (exit code 1), on 2 cases.
+
+The likely cause is stale clause references after Glucose garbage
+collection; it has not been fixed. Commit `f70942c` adds
+`oct_22 --mustShrinkAlg custom|default` (and `jan_24.py --must_shrink_alg`)
+and makes the core-based `custom` shrinker the default. It ran all affected
+cases for 1,200 s locally without a problem. On the 55 cases that timed out
+under both shrinkers, it completed a median 0.82× as many rounds as mcsmus
+(range 0.38–39×).
+
+### Results
+
+These 106 cases were rerun with Cloud Run job `jan24-kbm-shrink-f70942c`
+(image `jan24-rerun:f70942c`, 1 vCPU, 4 GiB, same settings as pass 1). The
+106 are every case that reached MUS with at least one round, or ran out of
+memory, in the e67b490 run. Results are in
+`gs://ave-small-test/jan24_202612/results_f70942c/` and in
+[`kissat_bfss_mus_f70942c/`](kissat_bfss_mus_f70942c):
+
+- `summary.txt`: the 106 rerun cases;
+- `summary_merged_906.txt`: the e67b490 summary with those 106 rows replaced;
+- `comparison_vs_202501.txt`, `comparison_vs_202612_e67b490.txt`,
+  `comparison_vs_de591a6.txt`;
+- `status.tsv`.
+
+| Status (all 906 cases) | 202501 | 202612 `e67b490` | 202612 `f70942c` |
+|---|---:|---:|---:|
+| MUS timed out, 0 rounds | 678 | 675 | 677 |
+| Preproc solved, FG skipped | 126 | 125 | 125 |
+| MUS timed out, >0 rounds | 59 | 42 | 65 |
+| Preproc unsolved, MUS finished | 35 | 31 | 37 |
+| Out of memory | 0 | 33 | 2 |
+| "Mus running" (log cut off) | 8 | 0 | 0 |
+
+Compared with e67b490:
+
+- **31 of the 33 out-of-memory cases now run normally.** 30 time out after
+  more than 0 rounds; peak memory is at most 1.4 GB. One
+  (`small-dyn-partition-fixpoint-4`) finishes. The remaining 2 are
+  `6s289rb05233_c0to63` (2017 and 2018). They use 3.4 GB and are killed at
+  88 s, before any MUS round, inside MUST's initial exploration. This is a
+  separate, unexplained problem.
+- **5 cases that timed out now finish:** `query02_query44` and
+  `query27_query42` (2017 and 2018, about 500 rounds each), and
+  `factorization12` (4,178 rounds). Before, it timed out with 9.4 million
+  disabled sets; now it has 3,197.
+- **Cases that kept timing out get much further.** For example,
+  `nxquery_query42` goes from 1 round to about 11,500, and `exquery_query42` from 2
+  to about 10,700.
+- **2 cases dropped from 1 round to 0 rounds** (`ActivityService`,
+  `PhaseService`, 2018). Their first round already took 1,183 and 1,370 s of
+  the 1,500 s budget, so this is timing noise. They also got 0 rounds with
+  mcsmus in `de591a6`.
+
+Compared with 202501, **5 cases that "finished" now time out**:
+`Arithmetic_min32`, `neclaftp4001_all_bit_differing_from_cycle`,
+`factorization16`, and `Q_2-3_v-80-100_r-13.{0,1}`. Those old results were
+**incomplete**. The over-blocking let the explorer run out of subsets early
+(after 1 to 35 rounds). I checked two cases with Kissat:
+
+- `Q_2-3_v-80-100_r-13.0`: 202501 finished after 1 round with a single
+  clause. Of the first 40 clauses added by the new run, all 40 are implied by
+  φ, and 39 are not implied by the old result.
+- `Arithmetic_min32`: the old run finished with 4 clauses. Of 30 sampled
+  new clauses, all are implied by φ, and 28 are not implied by the old
+  result.
+
+So these timeouts replace wrong "exact" answers. They are not regressions.
+
+### Reproducing the rerun
+
+```sh
+docker build -f experiments/jan_24/202612/Dockerfile --build-arg IMAGE_TAG=f70942c \
+  -t us-east4-docker.pkg.dev/ave-small-test/ave-small-test/jan24-rerun:f70942c .
+docker push us-east4-docker.pkg.dev/ave-small-test/ave-small-test/jan24-rerun:f70942c
+gcloud run jobs create jan24-kbm-shrink-f70942c --image=$IMG --region=us-east4 \
+  --tasks=106 --parallelism=100 --max-retries=0 --cpu=1 --memory=4Gi --task-timeout=3000s \
+  --add-volume=name=gcs,type=cloud-storage,bucket=ave-small-test \
+  --add-volume-mount=volume=gcs,mount-path=/mnt/gcs \
+  --args="--experiments=kissat_bfss_mus,--input_dir=/mnt/gcs/jan24_202612/inputs,--output_dir=/mnt/gcs/jan24_202612/results_f70942c,--case_list=/mnt/gcs/jan24_202612/rerun_list_f70942c" \
+  --execute-now
+```
+
 ## Reproducing
 
 ```sh

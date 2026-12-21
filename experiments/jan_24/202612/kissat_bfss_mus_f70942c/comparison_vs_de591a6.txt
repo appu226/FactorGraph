@@ -1,0 +1,25 @@
+Status                                              |   old |   new
+MUS timed out, >0 rounds                            |    55 |    65
+Preproc finished unsolved, FG skipped, MUS finished |    37 |    37
+FG/MUS crashed (return code -11)                    |     7 |     0
+MUS timed out, 0 rounds                             |     3 |     2
+FG/MUS crashed (return code -9)                     |     2 |     2
+FG/MUS crashed (return code 1)                      |     2 |     0
+total                                               |   106 |   106
+
+Transitions (old -> new), changed only:
+     7  FG/MUS crashed (return code -11)  ->  MUS timed out, >0 rounds
+     2  FG/MUS crashed (return code 1)  ->  MUS timed out, >0 rounds
+     1  MUS timed out, 0 rounds  ->  MUS timed out, >0 rounds
+
+Changed cases:
+  Arithmetic_min32: FG/MUS crashed (return code -11) -> MUS timed out, >0 rounds
+  QBFEval2017_axquery_query42_1344n: FG/MUS crashed (return code 1) -> MUS timed out, >0 rounds
+  QBFEval2017_exquery_query42_1344n: FG/MUS crashed (return code -11) -> MUS timed out, >0 rounds
+  QBFEval2017_query24_query42_1344n: FG/MUS crashed (return code -11) -> MUS timed out, >0 rounds
+  QBFEval2017_query26_query42_1344n: FG/MUS crashed (return code -11) -> MUS timed out, >0 rounds
+  QBFEval2017_trueque_query42_1344n: FG/MUS crashed (return code -11) -> MUS timed out, >0 rounds
+  QBFEval2018_IterationService: MUS timed out, 0 rounds -> MUS timed out, >0 rounds
+  QBFEval2018_axquery_query42_1344n: FG/MUS crashed (return code 1) -> MUS timed out, >0 rounds
+  QBFEval2018_exquery_query42_1344n: FG/MUS crashed (return code -11) -> MUS timed out, >0 rounds
+  QBFEval2018_query26_query42_1344n: FG/MUS crashed (return code -11) -> MUS timed out, >0 rounds
