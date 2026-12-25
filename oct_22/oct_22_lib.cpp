@@ -26,6 +26,7 @@ SOFTWARE.
 #include "approx_var_elim.h"
 #include <mustool/core/Master.h>
 #include <mustool/mcsmus/minisat/core/mcsmus_Solver.h>
+#include <algorithm>
 #include <unordered_set>
 #include <unordered_map>
 #include <random>
@@ -580,6 +581,13 @@ namespace oct_22 {
       }
       if (quantifiedLiterals.empty()) // skip if no quantified variables
         continue;
+      // skip tautologies: they constrain nothing, and dropping them keeps every
+      // clause on at most one side of each non-quantified variable, which the
+      // activator encoding of inconsistent clauses below relies on
+      bool isTautology = std::any_of(clause.cbegin(), clause.cend(),
+        [&](int lit) { return std::find(clause.cbegin(), clause.cend(), -lit) != clause.cend(); });
+      if (isTautology)
+        continue;
       size_t outputClausePos;  // find the position of this clause in 'outputClauses'
       
       // add a new fake variable to the clause to make it unique
@@ -609,44 +617,34 @@ namespace oct_22 {
     result->exit_if_satisfiable = false;
   
   
-    // find pairs of output clauses with opposite signs of a non-quantified variable
-    // pass these pairs into the solver to indicate inconsistent sets of clauses
-    std::set<std::pair<int, int> > inconsistentPairs;
+    // Clauses that contain opposite signs of a non-quantified variable v cannot be
+    // in the same subset. Rather than one binary clause per pair (|P| * |N| clauses
+    // for the clause sets P and N of v and -v, which runs out of memory on large
+    // inputs), add activators y_P, y_N with x_c -> y_P for c in P, x_c -> y_N for
+    // c in N, and the clause (-y_P | -y_N): |P| + |N| + 1 clauses per variable.
+    // This is exact because P and N are disjoint (tautologies were dropped above).
     const auto& nonQuantifiedLiteralToOutputClausePosMap = mucCallback->getAssignmentToClauseIndicesMap();
+    size_t numInconsistentVars = 0, numInconsistentPairs = 0;
     for (const auto & qvXcids: nonQuantifiedLiteralToOutputClausePosMap)
     {
       int qv = qvXcids.first;
       if (qv < 0) continue;  // skip half due to symmetry
       const auto& cids = qvXcids.second;
       auto opp_cids_it = nonQuantifiedLiteralToOutputClausePosMap.find(-qv);
-      if (opp_cids_it != nonQuantifiedLiteralToOutputClausePosMap.cend())
-      {
-        const auto& opp_cids = opp_cids_it->second;
-        const auto printOutputClause = [&](int id) -> std::string {
-          std::stringstream ss;
-          ss << "{ ";
-          for (const auto lit: outputClauses[id]) {
-            ss << lit << ", ";
-          }
-          ss << "}";
-          return ss.str();
-        };
-        for (int cid: cids)
-          for (int opp_cid: opp_cids)
-          {
-            int minId = (cid < opp_cid ? cid : opp_cid);
-            int maxId = (cid > opp_cid ? cid : opp_cid);
-            if (minId == maxId || inconsistentPairs.count(std::make_pair(minId, maxId)) > 0)
-              continue;
-            blif_solve_log(DEBUG, "marking inconsistent: " << printOutputClause(minId) << " " << printOutputClause(maxId)
-              << " because of " << qv);
-            result->explorer->mark_inconsistent_pair(minId, maxId);
-            inconsistentPairs.insert(std::make_pair(minId, maxId));
-          }
-      }
-  
+      if (opp_cids_it == nonQuantifiedLiteralToOutputClausePosMap.cend())
+        continue;
+      const auto& opp_cids = opp_cids_it->second;
+      blif_solve_log(DEBUG, "marking inconsistent: " << cids.size() << " clauses with " << qv
+        << " against " << opp_cids.size() << " clauses with " << -qv);
+      int yPos = result->explorer->new_activator(std::vector<int>(cids.cbegin(), cids.cend()));
+      int yNeg = result->explorer->new_activator(std::vector<int>(opp_cids.cbegin(), opp_cids.cend()));
+      result->explorer->mark_inconsistent_activators({yPos, yNeg});
+      ++numInconsistentVars;
+      numInconsistentPairs += cids.size() * opp_cids.size();
     }
-  
+    blif_solve_log(INFO, "Marked clauses inconsistent over " << numInconsistentVars
+      << " non-quantified variables (" << numInconsistentPairs << " clause pairs)");
+
     return result;
   }
   
