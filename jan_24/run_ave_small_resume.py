@@ -20,12 +20,12 @@ def parse_args():
     )
     parser.add_argument(
         "--ave_binary",
-        default="build/out/oct_22/ave_main",
+        default="build/oct_22/ave_main",
         help="Path to the AVE binary.",
     )
     parser.add_argument(
         "--ave2_binary",
-        default="build/out/oct_22/ave2_main",
+        default="build/oct_22/ave2_main",
         help="Path to the AVE2 binary.",
     )
     parser.add_argument(

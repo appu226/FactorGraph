@@ -148,6 +148,8 @@ pattern_fg_exit_code = re.compile(f"{pattern_info_time} factor graph exited with
 pattern_fg_finished = re.compile(f"{pattern_info_time} Factor graph and must finished in ({pattern_num}) seconds")
 pattern_fg_delib_skip = re.compile("\\[INFO\\] Skipping factor graph")
 pattern_mus_delib_skip = re.compile("\\[INFO\\] Skipping mus tool")
+# logged by jan_24.py run_or_raise just before it stops: "<tool> failed with return code <n>: <cmd>"
+pattern_tool_failed = re.compile(f"\\[ERROR\\] \\[[0-9:\\- ]*\\] (\\S+) failed with return code ({pattern_num}):")
 
 def parse_test_case(path: str, file: str) -> TestCaseSummary:
     result = TestCaseSummary(
@@ -310,6 +312,10 @@ def parse_test_case(path: str, file: str) -> TestCaseSummary:
             m = pattern_mus_delib_skip.match(line)
             if m is not None:
                 result.musDelibSkip = True
+                continue
+            m = pattern_tool_failed.match(line)
+            if m is not None:
+                result.status = f"{m.group(1)} failed (return code {m.group(2)})"
                 continue
 
 

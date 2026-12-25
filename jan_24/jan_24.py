@@ -250,7 +250,7 @@ class CommandLineOptions:
                         choices=list(LogLevelMapping.keys()),
                         help="Logging verbosity")
         ap.add_argument("--factor_graph_bin", type=str, required=True,
-                        help="Path to factor graph build outputs folder (e.g. build/out)")
+                        help="Path to factor graph build outputs folder (e.g. build)")
         ap.add_argument("--bfss_bin", type=str, required=True,
                         help="Path to bfss binaries folder")
         ap.add_argument("--largest_bdd_size", type=int, required=False,
@@ -417,14 +417,6 @@ def run_kissat(fng: FileNameGen, clo: CommandLineOptions, deadline: datetime, c_
 
 
 
-def bfss_input_equals_kissat_output(fng: FileNameGen, clo: CommandLineOptions, c_functions: ctypes.CDLL) -> bool:
-    result = c_functions.bfss_input_equals_kissat_output(bytes(fng.bfss_input, 'UTF-8'), bytes(fng.kissat_output, 'UTF-8'))
-    if result == 1:
-        return True
-    elif result == 0:
-        return False
-    else:
-        raise RuntimeError(f"compare bfss_input_and_kissat_output returned {result} indicating an error.")
 
 
 
@@ -488,7 +480,6 @@ def run_factor_graph(fng: FileNameGen, clo: CommandLineOptions) -> int:
     return return_code
 
 
-#TODO: check return code at every stage
 
 ########## main application ###########
 def main() -> int:

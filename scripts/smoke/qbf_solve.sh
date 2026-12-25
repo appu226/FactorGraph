@@ -1,4 +1,4 @@
 set -e
 
-build/out/qbf_solve/qbf_solve
+build/qbf_solve/qbf_solve
 echo SUCCESS

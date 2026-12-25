@@ -101,7 +101,7 @@ Both are resolution-based over-approximators. They search for resolvents that co
 ```bash
 # single case
 python3 jan_24/jan_24.py --test_case_path X.qdimacs --output_root out/ \
-    --factor_graph_bin build/out --bfss_bin <bfss>/bin --verbosity INFO
+    --factor_graph_bin build --bfss_bin <bfss>/bin --verbosity INFO
 
 # bulk (see experiments/jan_24/202501/*/command.txt for the exact invocations used)
 python3 jan_24/run_experiment.py --input_folder ../all_test_cases --output_folder <dir> \
@@ -118,6 +118,7 @@ Intermediate files per case: `<name>_original`, `_kissat_input`, `_kissat_output
 |---|---|---|
 | `jan_24/202501/kissat_results` | Kissat only, 1800s | 124 / 906 solved by preprocessing |
 | `jan_24/202501/kissat_bfss_mus` | Kissat+BFSS 300s, MUST only (no FG), 1500s | 126 solved by preprocessing; **737 MUS timed out**, mostly after 0 rounds; 35 MUS finished |
+| `jan_24/202612/kissat_bfss_mus*` | Same as 202501, after the preprocessing and MUS fixes (Release build, Cloud Run) | 125 solved by preprocessing; **744 MUS timed out**, 679 of them after 0 rounds; 37 MUS finished; 0 out of memory. Five 202501 "finished" results were incomplete. See `experiments/jan_24/202612/README.md` |
 | `jan_24/202501/approx_var_elim` | Kissat+BFSS, then AVE (depth 3) + MUST | 126 solved; 595 MUS timeout, 142 AVE/FG timeout |
 | `jan_24/kissat_bfss_ave/ave_exact` | AVE on Kissat outputs, size 5, 900s | 779 / 780 produced **0 clauses** |
 | `ave/small_scale_20261004` | AVE vs AVE2, 25 smallest cases, size 10, 2h | Every output was empty ("true"); AVE finished 5/25 and is visibly exponential; AVE2 finished 0/25 |
@@ -128,9 +129,9 @@ The short version: Kissat + BFSS preprocessing solves about 14% of the corpus. O
 ## 7. Open threads / things to check first
 
 1. **AVE2 needs a rerun.** The 2h benchmark found that `Ave2::growSeed` never stopped at depth 0, so recursion was bounded only by the timeout. That is fixed in `a25bfc7` (the `if (0 == searchDepth) return;` in `oct_22/ave2.cpp`), but nothing has been rerun since.
-2. **Timeouts look like successes.** AVE/AVE2 write whatever they have when they time out, and the exit code is still 0. The 20260912 "24/25 completed" numbers are probably silent timeouts. Adding a distinct exit code or log field was suggested and is not done yet.
-3. **oct_22 output on kill.** `jan_24.py` kills oct_22 when it times out, and `writeResult` only runs at the end, so `_factor_graph_output.qdimacs` may be missing or stale for timed-out cases. Check whether `musResultFile` gives an incremental result to fall back on.
-4. **Unit clauses on free vars get lost, and so does "TRUE". This was investigated 2026-12-19, and the bigger culprit is Kissat, not `remove_unaries`.**
+2. **Timeouts look like successes.** AVE/AVE2 write whatever they have when they time out, and the exit code is still 0. The 20260912 "24/25 completed" numbers are probably silent timeouts. `jan_24/ave_runner.py` (used for `ave/small_scale_20261004`) does detect them, from the `AVE: Time limit reached` log line. A distinct exit code is still not done.
+3. **oct_22 output on kill.** `jan_24.py` kills oct_22 when it times out, and `writeResult` only runs at the end, so `_factor_graph_output.qdimacs` may be missing or stale for timed-out cases. `musResultFile` does give an incremental result: `<outputFile>.mus` gets one clause per line as each MUS is processed (`Oct22MucCallback::processMuc`). Nothing uses it yet, and `run_experiment_cloud.py` doesn't copy it to the results.
+4. **Fixed: unit clauses on free vars got lost, and so did "TRUE". This was investigated 2026-12-19, and the bigger culprit was Kissat, not `remove_unaries`.**
    - **`kissat_dump_cnf` (kissat fork, `src/dump.c`).** This is the serious one.
      (a) It writes only binary and large clauses. Root-level units are lost, so a CNF `(y1)(y2∨y3∨x)(y2∨¬x)` comes out as `(y2 y3)` when the right answer is `(y1)(y2 y3)`.
      (b) When nothing is left, it returns `{0}` with size 1, which `kissat_preprocess` writes out as **the empty clause, i.e. FALSE**. Every case where Kissat removes all clauses therefore reports FALSE instead of TRUE or the units that were lost. All 19 such outputs in `tmp/jan_24_smoke` and `tmp/bfss_kissat` come from satisfiable matrices, so FALSE is wrong for every one. All 124–126 "Preproc Solved" rows in `experiments/jan_24/202501/*` end with exactly 1 clause, which is consistent with this. The *count* of solved cases (no quantified vars left) is still valid. The output formulas are not.
@@ -138,16 +139,16 @@ The short version: Kissat + BFSS preprocessing solves about 14% of the corpus. O
    - **`remove_unaries`.**
      (a) BFSS's `.noUnary` writes *every* constant it finds as a unit clause: units on universal vars, derived units, and pure existential literals. `remove_unaries` then drops all of them. Dropping units on existential vars is fine, because the values are already substituted in. Dropping units on free vars weakens the result: with `-3` fixed, `(-3)(1 2)` came out as `(1 2)`. It rarely fires in practice, because Kissat runs first and already loses those units, and no corpus input has a unit clause on a free var.
      (b) Dedup never happens (`m_clauses` is never inserted into), so the header can undercount. That is harmless here, because `cnf_sax_parser` ignores the header count.
-     (c) Two conflicting units abort the program with exit code 134. `jan_24.py` ignores that exit code, so the UNSAT gets reported as "no progress".
+     (c) Two conflicting units abort the program with exit code 134. `jan_24.py` ignored that exit code, so the UNSAT got reported as "no progress". Since `61e5d32`, `jan_24.py` stops with an error instead.
      (d) `--verbosity` is accidentally mandatory: the `"ERROR"` default is passed as the bool `mandatory` argument.
    - BFSS `readCnf` itself segfaults (exit code 139) on some inputs *after* it has written `.noUnary`. `jan_24.py` treats that as a failure and stops preprocessing.
-   - **FIXED on 2026-12-19, not yet committed:**
+   - **Fixed on 2026-12-19, committed in FactorGraph `e67b490` (regression tests in `e21d46c`) and Kissat `0840ad4`/`4d6d32d`:**
      - `kissat/src/dump.c`: `kissat_dump_cnf` now emits root-fixed literals as units. Binary and large clauses are simplified by the root assignment (Kissat removes satisfied clauses and false literals lazily, so they can still be present). Garbage and redundant clauses are skipped. An empty formula returns size 0. The count and fill passes now share one helper, which removes the `+= 3` over-read.
      - `jan_24/kissat_preprocess.cpp`: drops units on quantified vars (their value is already substituted everywhere) and frees the buffer with `free()`.
      - `jan_24/remove_unaries.cpp`: keeps units on free vars. Removes duplicates for real. Conflicting units, or a clause whose literals are all falsified, give the empty clause. `--verbosity` is optional again. The new `--existentialsFrom <file>` is needed because BFSS deletes constant vars from its `e` line. `jan_24.py` passes `bfss_input` for it.
      - `jan_24/cnf_sax_parser.cpp`: adds the missing `#include <sstream>`, without which the current compiler won't build it.
      - **Tests:** brute-force equivalence fuzzing against `∃X φ`. `kissat_preprocess` and `remove_unaries` passed 5000 small and 1500 larger random cases with 0 failures (both failed before the fix). The BFSS → `remove_unaries` chain passed all 181 cases where BFSS finished (BFSS crashed or hung on 219 of 400). On the 20 smoke cases that used to output FALSE, every original is SAT, and the new outputs are TRUE: sound, with 20/20 random samples extending. `small-dyn-partition-fixpoint-1` now gives a real 12-clause answer.
-     - **Still to do:** rerun the 202501 experiments, since their output formulas are invalid.
-5. `bfss_input_equals_kissat_output` is exported from `libcheck_progress.so` but no longer used by `jan_24.py`. The progress check replaced it.
-6. `jan_24.py` still has `#TODO: check return code at every stage`: return codes of `innermost_existential`, `remove_unaries` and oct_22 are ignored.
+     - The 202501 `kissat_bfss_mus` experiment was rerun as `experiments/jan_24/202612`. The other 202501 experiments (`kissat_results`, `approx_var_elim`) still have invalid output formulas.
+5. Done: the unused `bfss_input_equals_kissat_output` was removed from `jan_24.py` and from `libcheck_progress.so`, whose source is now `jan_24/check_progress.cpp`.
+6. Done (`61e5d32`): `jan_24.py` stops with an error when `innermost_existential` or `remove_unaries` fails, and `summarize.py` reports it as `<tool> failed (return code <n>)`. The oct_22 return code is logged, and `summarize.py` reports crashes from it.
 7. README §Setup and §Experimental results are still empty.

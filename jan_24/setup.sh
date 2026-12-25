@@ -59,8 +59,8 @@ make UNIGEN=NO BUILD=RELEASE
 # cd $SCRIPT_DIR/../..
 # git clone https://github.com/appu226/FactorGraph.git FactorGraph
 cd $SCRIPT_DIR/..
-cmake -S . -B build/out -DCMAKE_BUILD_TYPE=RelWithDebInfo
-make -j -C build/out && build/out/test/test1
+cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+make -j -C build && build/test/test1
 
 
 ##### collect test cases #####

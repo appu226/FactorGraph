@@ -27,7 +27,7 @@ over all assignments, so the tests do not depend on clause order or on
 which equivalent CNF the tools happen to produce.
 
 Usage:
-    python3 test/test_jan_24_preprocess.py --bin-dir build/out/jan_24 [--bfss-bin <bfss>/bin] [unittest args]
+    python3 test/test_jan_24_preprocess.py --bin-dir build/jan_24 [--bfss-bin <bfss>/bin] [unittest args]
 
 The bin dir can also be given via the JAN24_BIN_DIR environment variable, and
 the optional BFSS bin dir via BFSS_BIN.  Tests that need BFSS are skipped

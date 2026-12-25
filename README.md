@@ -43,7 +43,7 @@ options:
   --verbosity {QUIET,ERROR,WARNING,INFO,DEBUG}
                         Logging verbosity
   --factor_graph_bin FACTOR_GRAPH_BIN
-                        Path to factor graph build outputs folder (e.g. build/out)
+                        Path to factor graph build outputs folder (e.g. build)
   --bfss_bin BFSS_BIN   Path to bfss binaries folder
   --largest_bdd_size LARGEST_BDD_SIZE
                         Largest BDD size while merging factors for factor graph algorithm
@@ -72,7 +72,7 @@ The `oct_22` algorithm uses MUST to discover unsatisfyable cores for $\forall_X 
 
 **Usage:**
 ```
-build/out/oct_22/oct_22 --help
+build/oct_22/oct_22 --help
 --help/-h:      Print this help and exit.
 --largestSupportSet:    largest allowed support set size while clumping cnf factors
 --largestBddSize:       largest allowed bdd size while clumping cnf factors
@@ -97,7 +97,7 @@ This is an older version of the Oct 22 algorithm, without some of the improvemen
 
 **Usage:**
 ```
-build/out/dec_21/dec_21 --help
+build/dec_21/dec_21 --help
 --help/-h:      Print this help and exit.
 --largestSupportSet:    largest allowed support set size while clumping cnf factors
 --maxMucSize:   max clauses allowed in an MUC
@@ -128,7 +128,7 @@ This is an algorithm for existentially quantifying variables from a CNF, or any 
 **Usage:**\
 `factor_graph_main` is an interactive command line executable that takes a path to a cnf file as the one and only command line argument.
 ```
-build/out/factor_graph_main/factor_graph_main <path to cnf file>
+build/factor_graph_main/factor_graph_main <path to cnf file>
 max memory allowed : 4000 MB
 numclauses is 4, numvars = 5
 factor graph created
