@@ -41,16 +41,63 @@ What was done in December 2026:
 
 ## Next steps, roughly in priority order
 
-### 1. The 679 cases that time out with 0 MUS rounds
+### 1. The 679 cases that time out with 0 MUS rounds: profiled 2026-12-25
 
-This is the real bottleneck: about 75% of the benchmark never finishes a single MUS round.
-It's worth profiling a few (e.g. `AR-fixpoint-*`) to see whether the time goes into MUST's
-first seed or MUS shrink, or into `minimalizeAssignments`.
+**Where the time goes.** I profiled 10 cases from the big families: `itc-b13-fixpoint-2`,
+`stmt41_262_275`, `small-swap1-fixpoint-4`, `query01_query42`, `cycle_sched_12_2_1`,
+`rankfunc2_unsigned_64`, a `ctrl…asp` case, `sortnetsort9.AE.stepl.005`,
+`sortnetsort8.AE.stepl.008` and `query21_query58`. All are small after preprocessing (514 to
+8,105 clauses). I used gdb backtrace sampling, then counters in `remus.cpp` (not committed), with
+120 s per case. Every case looks the same:
+- All the time is in `find_all_muses_duality_based_remus`: 35–94 s of 120 in
+  `Explorer::get_top_unexplored`, and most of the rest in `is_valid`.
+- **Not one top in any case was UNSAT**, so `shrink_formula` never ran. Every top is an MSS:
+  remus blocks it and recurses once per clause outside it.
+- Over 90% of `get_top_unexplored` calls return empty. Most of those children probably fall
+  inside an MSS that a sibling child already found, so each of them pays for a SAT call that
+  finds nothing.
 
-One data point, from `6s289rb05233_c0to63` (backtraces at 60 s and 300 s): the time goes into
-`find_all_muses_duality_based_remus`. Tops keep coming out satisfiable (MSSes), it recurses once
-per critical clause over 720,926 explorer clauses, and each `get_top_unexplored` call solves
-with about 137k assumptions.
+**Why: a MUS needs an X for which φ has no Y, and here those are absent or extremely rare.**
+All 906 cases are ∀X ∃Y. Every MUS corresponds to an X assignment for which φ has no Y, so if the
+QBF is true (SAT), ∃Y.φ ≡ TRUE and no MUS exists at all. Cross-checked with CAQE
+(`experiments/jan_24/202405/caqe_full_test_summary.txt`, 1,800 s):
+
+| Status | CAQE SAT | CAQE UNSAT | CAQE timeout | CAQE fail |
+|---|---:|---:|---:|---:|
+| MUS timed out, 0 rounds (679) | 22 | 38 | 562 | 57 |
+| MUS timed out, >0 rounds (65) | 0 | 64 | 1 | 0 |
+| MUS finished (37) | 22 | 7 | 8 | 0 |
+
+- **MUST only gets past round 0 on UNSAT QBFs** (64 of 65). On SAT QBFs it can only finish by
+  exhausting the space, which only works when the space is tiny.
+- For the 22 SAT 0-round cases, the exact answer is TRUE. MUST will never find a MUS; it would
+  have to exhaust the space to prove there is none.
+- Even on the 38 UNSAT 0-round cases (24 `sortnetsort`, 7 `query`, 7 others), the bad X are
+  needles in a haystack. `sortnetsort8.AE.stepl.008` and `query21_query58` got 0 UNSAT out of
+  1,000 random X each, checked with Kissat. The 7 CAQE-timeout cases sampled got 0 out of 200
+  each.
+- remus moves between MSSes by adding one clause back at a time, which amounts to flipping one
+  X literal at a time. That's a blind local search for those rare X.
+
+**What this means.** Computing ∃Y.φ exactly includes deciding the QBF: the answer is TRUE exactly
+when the QBF is true. On the 562 cases where CAQE can't decide the QBF in 30 minutes, an exact
+MUS-based method shouldn't be expected to finish either. Options, roughly from most to least
+promising:
+- **Treat the QBF answer as a separate question.** Report the CAQE-SAT cases as "answer TRUE"
+  rather than "timed out". Consider running a QBF solver (or a CEGAR loop with Kissat) first and
+  only running MUST on UNSAT cases.
+- **Seed MUST with a bad X.** Finding an X with φ|X UNSAT is exactly the CEGAR counterexample
+  step. A Kissat-based CEGAR seed would give MUST a first UNSAT top, and then the shrink path
+  takes over.
+- **Partial results (step 3)** matter more than speed here, since most cases will time out
+  whatever we do.
+- **Skip the empty children in remus.** This is a constant-factor gain (up to about 10×), and
+  it won't change the 0-round outcome for these cases. Low priority.
+
+Profiling scripts and the counter patch for `remus.cpp` were in the scratchpad and are not kept.
+To redo it: run `oct_22` under `gdb -batch` with `handle SIGINT stop print nopass` and a
+`bt`/`continue` script, and send SIGINT every few seconds. `perf` is blocked
+(`perf_event_paranoid=4`).
 
 ### 2. Rerun the rest of the 906 cases?
 
