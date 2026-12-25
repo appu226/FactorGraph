@@ -1,0 +1,14 @@
+Status                                              |   old |   new
+MUS timed out, 0 rounds                             |   677 |   679
+Preproc Solved, FG skipped.                         |   125 |   125
+MUS timed out, >0 rounds                            |    65 |    65
+Preproc finished unsolved, FG skipped, MUS finished |    37 |    37
+FG/MUS crashed (return code -9)                     |     2 |     0
+total                                               |   906 |   906
+
+Transitions (old -> new), changed only:
+     2  FG/MUS crashed (return code -9)  ->  MUS timed out, 0 rounds
+
+Changed cases:
+  QBFEval2017_6s289rb05233_c0to63.sat: FG/MUS crashed (return code -9) -> MUS timed out, 0 rounds
+  QBFEval2018_6s289rb05233_c0to63.sat: FG/MUS crashed (return code -9) -> MUS timed out, 0 rounds

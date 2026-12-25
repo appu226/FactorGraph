@@ -1,0 +1,3 @@
+case	fg_return_code	fg_timed_out	abnormal	wall_seconds	max_child_rss_mb
+QBFEval2017_6s289rb05233_c0to63.sat.qdimacs	-1	True	False	1569.45	1788.9
+QBFEval2018_6s289rb05233_c0to63.sat.qdimacs	-1	True	False	1586.86	1513.9

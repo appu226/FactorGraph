@@ -189,7 +189,7 @@ Compared with e67b490:
   (`small-dyn-partition-fixpoint-4`) finishes. The remaining 2 are
   `6s289rb05233_c0to63` (2017 and 2018). They use 3.4 GB and are killed at
   88 s, before any MUS round, inside MUST's initial exploration. This is a
-  separate, unexplained problem.
+  separate problem, fixed in `5e9fcd4` (see the next section).
 - **5 cases that timed out now finish:** `query02_query44` and
   `query27_query42` (2017 and 2018, about 500 rounds each), and
   `factorization12` (4,178 rounds). Before, it timed out with 9.4 million
@@ -230,6 +230,75 @@ gcloud run jobs create jan24-kbm-shrink-f70942c --image=$IMG --region=us-east4 \
   --args="--experiments=kissat_bfss_mus,--input_dir=/mnt/gcs/jan24_202612/inputs,--output_dir=/mnt/gcs/jan24_202612/results_f70942c,--case_list=/mnt/gcs/jan24_202612/rerun_list_f70942c" \
   --execute-now
 ```
+
+## Setup fix: the last 2 out-of-memory cases (`5e9fcd4`)
+
+The 2 cases still out of memory after `f70942c` are `6s289rb05233_c0to63`
+(2017 and 2018). The two files are byte-identical.
+
+### Cause
+
+Before MUST starts, `createMustMaster` (`oct_22/oct_22_lib.cpp`) tells the
+explorer which clauses can't appear in the same subset: two clauses that
+contain opposite signs of the same non-quantified variable. It added one
+binary clause, to both `solver` and `topSolver`, plus a `std::set` entry for
+every such pair. On this case that is about 166M pairs; one variable alone
+has 6,099 × 6,178. The loop never finished within 4 GiB.
+
+### Fix
+
+`5e9fcd4` uses the activator encoding from `de591a6`. For the clauses P with
+`v` and N with `-v`, it adds `x_c → y_P` for c in P, `x_c → y_N` for c in N,
+and `(¬y_P ∨ ¬y_N)`. That is |P|+|N|+1 clauses per variable instead of
+|P|×|N|, about 250k in total here. The encoding is exact when P and N are
+disjoint, so tautological input clauses, which constrain nothing, are now
+dropped. `test1` passes, including the brute-force MUS exactness test.
+
+### Results
+
+Both cases were rerun with Cloud Run job `jan24-kbm-oom-5e9fcd4` (image
+`jan24-rerun:5e9fcd4`, 1 vCPU, 4 GiB, same settings as before). Results are
+in `gs://ave-small-test/jan24_202612/results_5e9fcd4/` and in
+[`kissat_bfss_mus_5e9fcd4/`](kissat_bfss_mus_5e9fcd4):
+
+- `summary.txt`: the 2 rerun cases;
+- `summary_merged_906.txt`: the `f70942c` merged summary with those 2 rows
+  replaced;
+- `comparison_vs_f70942c.txt`: the two merged summaries compared;
+- `status.tsv`.
+
+| Case | `f70942c` | `5e9fcd4` |
+|---|---|---|
+| 2017 | killed at 88 s, 3.4 GB | timed out after 1,500 s, 0 MUS rounds, peak 1.8 GB |
+| 2018 | killed at 88 s, 3.4 GB | timed out after 1,500 s, 0 MUS rounds, peak 1.5 GB |
+
+No case in the 906 runs out of memory any more. These two now join the
+"MUS timed out, 0 rounds" group (679 cases). Backtraces of a local run show
+the time going into `find_all_muses_duality_based_remus`: tops keep coming out
+satisfiable, it recurses once per critical clause over 720,926 explorer
+clauses, and each `get_top_unexplored` call solves with about 137k
+assumptions.
+
+### Reproducing the rerun
+
+```sh
+docker build -f experiments/jan_24/202612/Dockerfile --build-arg IMAGE_TAG=5e9fcd4 \
+  -t us-east4-docker.pkg.dev/ave-small-test/ave-small-test/jan24-rerun:5e9fcd4 .
+docker push us-east4-docker.pkg.dev/ave-small-test/ave-small-test/jan24-rerun:5e9fcd4
+printf 'QBFEval2017_6s289rb05233_c0to63.sat.qdimacs\nQBFEval2018_6s289rb05233_c0to63.sat.qdimacs\n' \
+  | gcloud storage cp - gs://ave-small-test/jan24_202612/rerun_list_5e9fcd4
+gcloud run jobs create jan24-kbm-oom-5e9fcd4 --image=$IMG --region=us-east4 \
+  --tasks=2 --parallelism=2 --max-retries=0 --cpu=1 --memory=4Gi --task-timeout=3000s \
+  --add-volume=name=gcs,type=cloud-storage,bucket=ave-small-test \
+  --add-volume-mount=volume=gcs,mount-path=/mnt/gcs \
+  --args="--experiments=kissat_bfss_mus,--input_dir=/mnt/gcs/jan24_202612/inputs,--output_dir=/mnt/gcs/jan24_202612/results_5e9fcd4,--case_list=/mnt/gcs/jan24_202612/rerun_list_5e9fcd4" \
+  --execute-now
+```
+
+`summary_merged_906.txt` is `kissat_bfss_mus_f70942c/summary_merged_906.txt`
+with the two rows replaced by those of `summary.txt`, padded to the old
+widths. `comparison_vs_f70942c.txt` is
+`jan_24/compare_summaries.py` run on the two merged summaries.
 
 ## Reproducing
 
