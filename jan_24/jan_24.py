@@ -367,6 +367,17 @@ def run_bfss(fng: FileNameGen, clo: CommandLineOptions, deadline: datetime, c_fu
 
 
 
+def run_or_raise(name: str, cmd: list[str]) -> None:
+    """Run a helper binary to completion; log and raise if it fails."""
+    logging.debug(f"Running command: {sp.join(cmd)}")
+    return_code = subprocess.run(cmd).returncode
+    if return_code != 0:
+        message = f"{name} failed with return code {return_code}: {sp.join(cmd)}"
+        logging.error(message)
+        raise RuntimeError(message)
+
+
+
 def convert_bfss_output_to_kissat(fng: FileNameGen, clo: CommandLineOptions, c_functions: ctypes.CDLL) -> None:
     cmd = [
         os.path.join(clo.factor_graph_bin, "jan_24", "remove_unaries"),
@@ -374,8 +385,9 @@ def convert_bfss_output_to_kissat(fng: FileNameGen, clo: CommandLineOptions, c_f
         "--outputFile", fng.kissat_input,
         "--existentialsFrom", fng.bfss_input,
         "--verbosity", clo.verbosity]
-    logging.debug(f"Running command: {sp.join(cmd)}")
-    subprocess.run(cmd)
+    # a failure here would leave the previous round's kissat_input in place and
+    # preprocessing would silently carry on with it
+    run_or_raise("remove_unaries", cmd)
 
 
 
@@ -442,8 +454,8 @@ def convert_preprocess_output_to_factor_graph(preprocess_output: str, factor_gra
         "--outputFile", factor_graph_input,
         "--addUniversalQuantifier", "0",
         "--verbosity", clo.verbosity]
-    logging.debug(f"Running command: {sp.join(cmd)}")
-    subprocess.run(cmd)
+    # a failure here would leave a stale or missing factor_graph_input for oct_22
+    run_or_raise("innermost_existential", cmd)
 
 
 
