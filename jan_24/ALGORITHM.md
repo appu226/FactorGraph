@@ -119,6 +119,7 @@ Intermediate files per case: `<name>_original`, `_kissat_input`, `_kissat_output
 | `jan_24/202501/kissat_results` | Kissat only, 1800s | 124 / 906 solved by preprocessing |
 | `jan_24/202501/kissat_bfss_mus` | Kissat+BFSS 300s, MUST only (no FG), 1500s | 126 solved by preprocessing; **737 MUS timed out**, mostly after 0 rounds; 35 MUS finished |
 | `jan_24/202612/kissat_bfss_mus*` | Same as 202501, after the preprocessing and MUS fixes (Release build, Cloud Run) | 125 solved by preprocessing; **744 MUS timed out**, 679 of them after 0 rounds; 37 MUS finished; 0 out of memory. Five 202501 "finished" results were incomplete. See `experiments/jan_24/202612/README.md` |
+| `jan_24/20261225/kissat_bfss_mus` | **Final run:** all 906 cases at `430b481`, every fix above, one consistent run | 125 solved by preprocessing; **52 MUS finished** (44 with no MUS, i.e. TRUE; 8 with MUSes); 729 MUS timed out, 668 of them after 0 rounds; 0 out of memory (27 need 16 GiB). Agrees with CAQE where CAQE decided. See `experiments/jan_24/20261225/README.md` |
 | `jan_24/202501/approx_var_elim` | Kissat+BFSS, then AVE (depth 3) + MUST | 126 solved; 595 MUS timeout, 142 AVE/FG timeout |
 | `jan_24/kissat_bfss_ave/ave_exact` | AVE on Kissat outputs, size 5, 900s | 779 / 780 produced **0 clauses** |
 | `ave/small_scale_20261004` | AVE vs AVE2, 25 smallest cases, size 10, 2h | Every output was empty ("true"); AVE finished 5/25 and is visibly exponential; AVE2 finished 0/25 |

@@ -1,5 +1,8 @@
 # jan_24 rerun, December 2026: `kissat_bfss_mus`
 
+> **Superseded** by [`../20261225/`](../20261225/README.md): one consistent run of all 906 cases
+> with every fix below (`430b481`). This folder keeps the investigation and the partial reruns.
+
 This reruns `experiments/jan_24/202501/kissat_bfss_mus` (906 cases) with the
 fixed preprocessing:
 

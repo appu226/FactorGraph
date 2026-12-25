@@ -76,6 +76,8 @@ class TestCaseSummary:
     def musSummary(self) -> str:
         if not self.musStarted:
             return ""
+        elif self.fgCrashed:
+            return f"MUS crashed after {self.musRounds} rounds"
         elif not self.fgmusTimedOut:
             return f"MUS Finished after {self.musRounds} rounds"
         else:

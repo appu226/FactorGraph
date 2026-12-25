@@ -1,7 +1,8 @@
 # jan_24: where things stand and what to do next
 
-Last updated 2026-12-25. Background: [ALGORITHM.md](ALGORITHM.md) (the algorithm) and
-[experiments/jan_24/202612/README.md](../experiments/jan_24/202612/README.md) (the latest results).
+Last updated 2026-12-25 (after the final rerun). Background: [ALGORITHM.md](ALGORITHM.md) (the algorithm) and
+[experiments/jan_24/20261225/README.md](../experiments/jan_24/20261225/README.md) (the final results,
+with a list of every fix).
 
 ## Where things stand
 
@@ -38,10 +39,19 @@ What was done in December 2026:
    scripts and `setup.sh` use `build/` instead of `build/out/`. ALGORITHM.md §6–7 are up to date.
    The finished Cloud Run jobs, `gs://ave-small-test/jan24_202612/smoke/` and the local
    `build/out/` were deleted.
+9. **Final full rerun** (`experiments/jan_24/20261225/`, image `430b481`). All 906 cases in one
+   run: 125 solved by preprocessing, 52 MUS finished (44 with no MUS, so the answer is TRUE, and
+   8 with MUSes), 61 timed out after >0 rounds, 668 after 0 rounds, none out of memory. 27 cases
+   (`AR-fixpoint`, `small-swap*-fixpoint`, `rankfunc*_64`) need more than 4 GiB and ran in a
+   16 GiB second pass, as in 202612. Compared with the merged 202612 summary, `5e9fcd4`'s
+   encoding changes the explorer's search order: 18 cases now finish (several in under 4 min),
+   while `sortnetsort10.AE.stepl.004` (×2) stops finishing and `query03/06_query42` (×2) drop to
+   0 rounds. `summarize.py` now says "MUS crashed" instead of "MUS Finished" for a killed
+   `oct_22`.
 
 ## Next steps, roughly in priority order
 
-### 1. The 679 cases that time out with 0 MUS rounds: profiled 2026-12-25
+### 1. The cases that time out with 0 MUS rounds (679 in 202612, 668 in 20261225): profiled 2026-12-25
 
 **Where the time goes.** I profiled 10 cases from the big families: `itc-b13-fixpoint-2`,
 `stmt41_262_275`, `small-swap1-fixpoint-4`, `query01_query42`, `cycle_sched_12_2_1`,
@@ -99,12 +109,14 @@ To redo it: run `oct_22` under `gdb -batch` with `handle SIGINT stop print nopas
 `bt`/`continue` script, and send SIGINT every few seconds. `perf` is blocked
 (`perf_event_paranoid=4`).
 
-### 2. Rerun the rest of the 906 cases?
+### 2. Search order in the explorer (new, from the 20261225 run)
 
-Only the 106 cases that reached MUS (plus the 2 above) were rerun after the MUS fixes. The
-others either time out with 0 MUS rounds or are solved by preprocessing, and the MUS changes
-shouldn't affect them, so a full rerun is optional. It would give one consistent run instead of
-the merged summary. It costs about 3.5 h of Cloud Run at 100 × 1 vCPU.
+`5e9fcd4` was meant only to fix memory, but its activator variables change which maximal subsets
+the map solver proposes. That turned 18 timeouts into finishes and 2 finishes into timeouts
+(confirmed locally on `query31_query50` and `sortnetsort10.AE.stepl.004`). The "finished, 0
+rounds" cases are proofs that no MUS exists, done by exhausting the space, and their speed is
+very sensitive to the order. Worth trying: different polarity or decision heuristics for the map
+solver, or a portfolio of orders. This fits with the CEGAR-seed idea in item 1.
 
 ### 3. Results of timed-out runs (ALGORITHM.md §7.3)
 
@@ -174,7 +186,8 @@ Cloud Run setup:
 - the image is built from `experiments/jan_24/202612/Dockerfile`;
 - the driver is `jan_24/run_experiment_cloud.py`.
 
-The full build, push, `jobs create` and summarize commands are at the end of the 202612 README.
+The full build, push, `jobs create` (both passes) and summarize commands are at the end of the
+20261225 README. For pass 2 pass an explicit `--case_list`; see the note there.
 To compare two runs:
 
 ```sh
